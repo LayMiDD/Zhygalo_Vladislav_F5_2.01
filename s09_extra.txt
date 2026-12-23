@@ -1,0 +1,67 @@
+Wed Dec 23 08:48:31 UTC 2026
+OK   srv: srvd and iptables rules
+OK   s09        dns=yes http=yes iperf=yes msg=yes netem=yes
+     s09        tcp_congestion_control=cubic
+srv-1  | 10.53.1.1 - - [23/Dec/2026:08:41:37 +0000] "GET / HTTP/1.1" 200 39 "-" "curl/8.5.0"
+srv-1  | 10.53.1.1 - - [23/Dec/2026:08:41:37 +0000] "GET / HTTP/1.1" 200 39 "-" "curl/8.5.0"
+srv-1  | 10.53.1.1 - - [23/Dec/2026:08:41:37 +0000] "GET / HTTP/1.1" 200 39 "-" "curl/8.5.0"
+srv-1  | 10.53.1.1 - - [23/Dec/2026:08:42:47 +0000] "GET / HTTP/1.1" 200 39 "-" "curl/8.5.0"
+srv-1  | 10.53.1.1 - - [23/Dec/2026:08:48:32 +0000] "GET / HTTP/1.1" 200 39 "-" "curl/8.5.0"
+
+root@s09:/lab/work# ss -tan state time-wait '( dport = :80 )' | tail -n +2 | wc -l
+1
+
+root@s09:/lab/work# for i in $(seq 20); do curl -s -o /dev/null http://$SRV/; done
+
+root@s09:/lab/work# ss -tan '( dport = :80 )' | tail -n +2 | awk '{print $1}' | sort | uniq -c
+      1 FIN-WAIT-1
+     20 TIME-WAIT
+
+root@s09:/lab/work# sleep 1; ss -tan state time-wait '( dport = :80 )' | tail -n +2 | wc -l
+21
+
+root@s09:/lab/work# curl -s -w '%{num_connects} ' $(for i in $(seq 20); do echo "-o /dev/null $U"; done); echo
+1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 
+
+root@s09:/lab/work# sleep 1; ss -tan state time-wait '( dport = :80 )' | tail -n +2 | wc -l
+22
+
+root@s09:/lab/work# tc -s qdisc show dev eth0 | grep -E 'Sent|dropped'
+ Sent 3817648199 bytes 2523680 pkt (dropped 41, overlimits 0 requeues 0) 
+
+root@s09:/lab/work# iperf3 -c $SRV -p $IPERF_PORT -C cubic -t 10 > t6r.txt 2>&1 & sleep 5; tcp-info $IPERF_PORT; wait; tail -5 t6r.txt
+10.53.1.1:56546 -> 10.53.0.80:5201 cubic  rtt:20.056/5.645 cwnd:10 bytes_acked:187 snd_wnd:65024
+10.53.1.1:56552 -> 10.53.0.80:5201 cubic  rtt:20.114/0.024 cwnd:5937 bytes_acked:892796446 rwnd_limited:1446ms(29.6%) sndbuf_limited:98ms(2.0%) snd_wnd:3824256
+[ ID] Interval           Transfer     Bitrate         Retr
+[  5]   0.00-10.00  sec  1.74 GBytes  1.49 Gbits/sec    0             sender
+[  5]   0.00-10.02  sec  1.74 GBytes  1.49 Gbits/sec                  receiver
+
+iperf Done.
+
+root@s09:/lab/work# tc -s qdisc show dev eth0 | grep -E 'Sent|dropped'
+ Sent 5769484130 bytes 3813218 pkt (dropped 41, overlimits 0 requeues 0) 
+
+root@s09:/lab/work# iperf3 -c $SRV -p $IPERF_PORT -C cubic -t 10 > t6r.txt 2>&1 & sleep 5; tcp-info $IPERF_PORT; wait; tail -5 t6r.txt
+10.53.1.1:52572 -> 10.53.0.80:5201 cubic  rtt:20.038/5.639 cwnd:10 bytes_acked:187 snd_wnd:65024
+10.53.1.1:52580 -> 10.53.0.80:5201 cubic  rtt:20.103/0.059 cwnd:5811 bytes_acked:896597534 rwnd_limited:1261ms(25.8%) sndbuf_limited:141ms(2.9%) snd_wnd:4669056
+[ ID] Interval           Transfer     Bitrate         Retr
+[  5]   0.00-10.00  sec  1.76 GBytes  1.51 Gbits/sec    0             sender
+[  5]   0.00-10.02  sec  1.76 GBytes  1.51 Gbits/sec                  receiver
+
+iperf Done.
+
+root@s09:/lab/work# tc -s qdisc show dev eth0 | grep -E 'Sent|dropped'
+ Sent 7744343592 bytes 5117965 pkt (dropped 41, overlimits 0 requeues 0) 
+
+root@s09:/lab/work# iperf3 -c $SRV -p $IPERF_PORT -C cubic -t 10 > t6r.txt 2>&1 & sleep 5; tcp-info $IPERF_PORT; wait; tail -5 t6r.txt
+10.53.1.1:56512 -> 10.53.0.80:5201 cubic  rtt:20.036/5.638 cwnd:10 bytes_acked:187 snd_wnd:65024
+10.53.1.1:56524 -> 10.53.0.80:5201 cubic  rtt:20.137/0.126 cwnd:5809 bytes_acked:893254934 rwnd_limited:1568ms(32.2%) sndbuf_limited:91ms(1.9%) snd_wnd:2820480
+[ ID] Interval           Transfer     Bitrate         Retr
+[  5]   0.00-10.00  sec  1.76 GBytes  1.51 Gbits/sec    0             sender
+[  5]   0.00-10.02  sec  1.76 GBytes  1.51 Gbits/sec                  receiver
+
+iperf Done.
+
+root@s09:/lab/work# tc -s qdisc show dev eth0 | grep -E 'Sent|dropped'
+ Sent 9720502474 bytes 6423577 pkt (dropped 41, overlimits 0 requeues 0) 
+Wed Dec 23 08:49:09 UTC 2026
